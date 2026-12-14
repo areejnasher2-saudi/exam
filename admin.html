@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>لوحة المعلمة - الاختبار النظري</title>
+<style>
+  :root{
+    --bg:#f4f1ec; --card:#fff; --ink:#1c2a2a; --muted:#5d6b6b; --line:#e2ddd3;
+    --teal:#0f5c5c; --teal-d:#0b4747; --soft:#e9f3f1; --amber:#e8a33d; --amber-soft:#fdf3df;
+    --bad:#b3261e; --bad-soft:#fdeceb; --ok:#1b7a4b; --ok-soft:#e5f4ec;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic","Noto Sans Arabic",system-ui,sans-serif;font-size:16px;line-height:1.7}
+  .hidden{display:none!important}
+  button,input,select,textarea{font-family:inherit;font-size:15px}
+  button{border:0;border-radius:10px;padding:8px 16px;font-weight:700;background:var(--teal);color:#fff;cursor:pointer}
+  button:hover{background:var(--teal-d)} button:disabled{opacity:.5;cursor:not-allowed}
+  button.ghost{background:#fff;color:var(--teal);border:1.5px solid var(--teal)} button.ghost:hover{background:var(--soft)}
+  button.danger{background:#fff;color:var(--bad);border:1.5px solid var(--bad)} button.danger:hover{background:var(--bad-soft)}
+  button.sm{padding:3px 10px;font-size:13.5px;border-radius:8px}
+  input[type=text],input[type=email],input[type=password],input[type=number],select,textarea{border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;color:var(--ink);width:100%}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal)}
+  label.f{display:block;font-weight:700;margin:10px 0 4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .center-box{max-width:400px;margin:9vh auto;padding:0 16px}
+  h1{font-size:23px;margin:0 0 4px;color:var(--teal-d)} h2{font-size:19px;margin:0 0 10px}
+  .muted{color:var(--muted);font-size:14.5px}
+  .err{background:var(--bad-soft);color:var(--bad);border-radius:10px;padding:9px 12px;margin-top:10px}
+
+  header{background:var(--teal-d);color:#fff}
+  .hd{max-width:1100px;margin:0 auto;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+  .hd h1{color:#fff;margin:0;font-size:20px}
+  .pill{display:inline-block;border-radius:999px;padding:1px 12px;font-weight:700;font-size:14px}
+  .pill.open{background:var(--ok-soft);color:var(--ok)} .pill.closed{background:var(--bad-soft);color:var(--bad)}
+  header button.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.7)} header button.ghost:hover{background:rgba(255,255,255,.12)}
+  main{max-width:1100px;margin:0 auto;padding:16px}
+  .settings{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:14px}
+  .settings .grow{flex:1;min-width:220px} .settings .dur{width:110px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px;border-bottom:2px solid var(--line)}
+  .tab{background:transparent;color:var(--muted);border-radius:10px 10px 0 0;padding:9px 16px;margin-bottom:-2px;border-bottom:3px solid transparent}
+  .tab:hover{background:var(--soft);color:var(--teal-d)}
+  .tab.on{color:var(--teal-d);border-bottom-color:var(--teal);background:#fff}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+  .stat b{display:block;font-size:26px;color:var(--teal-d);line-height:1.2} .stat span{color:var(--muted);font-size:13.5px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .toolbar .sp{flex:1}
+  .tw{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:12px}
+  table{border-collapse:collapse;width:100%;min-width:640px}
+  th,td{padding:9px 12px;text-align:start;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{background:var(--soft);color:var(--teal-d);font-size:14px;white-space:nowrap;position:sticky;top:0}
+  tr:last-child td{border-bottom:0}
+  td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .badge{display:inline-block;border-radius:8px;padding:0 8px;font-size:13px;font-weight:700;margin:1px 2px}
+  .b-ok{background:var(--ok-soft);color:var(--ok)} .b-wait{background:var(--amber-soft);color:#8a5a00} .b-none{background:#eee;color:#666} .b-bad{background:var(--bad-soft);color:var(--bad)}
+  .pct{display:inline-block;min-width:54px;text-align:center;border-radius:8px;padding:0 8px;font-weight:800}
+  .p-hi{background:var(--ok-soft);color:var(--ok)} .p-mid{background:var(--amber-soft);color:#8a5a00} .p-lo{background:var(--bad-soft);color:var(--bad)}
+  .bars .row{display:flex;align-items:center;gap:10px;margin:8px 0}
+  .bars .lab{flex:0 0 190px;font-weight:600} .bars .track{flex:1;height:22px;background:#eee;border-radius:8px;overflow:hidden}
+  .bars .fill{height:100%;border-radius:8px} .bars .val{flex:0 0 52px;font-weight:800;text-align:end;font-variant-numeric:tabular-nums}
+  .f-hi{background:#3aa076} .f-mid{background:var(--amber)} .f-lo{background:#d4574d}
+  .tag{display:inline-block;background:var(--soft);color:var(--teal-d);border-radius:6px;padding:0 8px;font-size:12.5px;margin-inline-start:6px;white-space:nowrap}
+  details summary{cursor:pointer;color:var(--teal);font-size:13.5px}
+  .dist li{margin:2px 0} .dist .cor{color:var(--ok);font-weight:700}
+  .qcard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:#fff}
+  .qcard ol{margin:6px 0 0;padding-inline-start:22px} .qcard li.cor{color:var(--ok);font-weight:700}
+  .qh{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
+  .warnbox{background:var(--amber-soft);color:#6b4a07;border-radius:10px;padding:9px 12px;margin-bottom:12px;font-size:14.5px}
+  .overlay{position:fixed;inset:0;background:rgba(20,30,30,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 14px;z-index:50;overflow:auto}
+  .modal{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:640px}
+  .modal.wide{max-width:820px}
+  .det{border-bottom:1px solid var(--line);padding:8px 0;display:flex;gap:10px}
+  .det .ic{flex:none;width:26px;height:26px;border-radius:50%;text-align:center;line-height:26px;font-weight:800;color:#fff}
+  .ic.y{background:#3aa076} .ic.n{background:#d4574d}
+  .toast{position:fixed;bottom:18px;inset-inline-start:18px;background:var(--teal-d);color:#fff;border-radius:10px;padding:10px 16px;z-index:99;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+  .toast.bad{background:var(--bad)}
+  .optrow{display:flex;gap:8px;align-items:center;margin:6px 0} .optrow input[type=radio]{width:20px;height:20px;flex:none}
+  .codechip{font-family:Consolas,monospace;font-size:17px;letter-spacing:2px;direction:ltr;display:inline-block}
+  @media (max-width:640px){.bars .lab{flex-basis:110px;font-size:14px}}
+</style>
+</head>
+<body>
+
+<!-- الدخول -->
+<div id="login" class="center-box">
+  <div class="card">
+    <h1>لوحة المعلمة</h1>
+    <p class="muted">سجّلي الدخول بالبريد وكلمة المرور اللذين أنشأتِهما في Supabase.</p>
+    <label class="f" for="em">البريد الإلكتروني</label>
+    <input id="em" type="email" autocomplete="username" dir="ltr">
+    <label class="f" for="pw">كلمة المرور</label>
+    <input id="pw" type="password" autocomplete="current-password" dir="ltr">
+    <button id="btn-login" style="margin-top:14px;width:100%">دخول</button>
+    <div id="login-err" class="err hidden"></div>
+  </div>
+</div>
+
+<!-- اللوحة -->
+<div id="app" class="hidden">
+  <header>
+    <div class="hd">
+      <h1>لوحة المعلمة · الاختبار النظري</h1>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span id="pill" class="pill closed">مغلق</span>
+        <button id="btn-toggle" class="ghost">فتح الاختبار</button>
+        <button id="btn-refresh" class="ghost">تحديث</button>
+        <button id="btn-logout" class="ghost">خروج</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div class="card settings">
+      <div class="grow"><label class="f" for="set-title" style="margin-top:0">عنوان الاختبار</label><input id="set-title" type="text"></div>
+      <div class="dur"><label class="f" for="set-dur" style="margin-top:0">المدة (دقيقة)</label><input id="set-dur" type="number" min="1" max="240"></div>
+      <button id="btn-save-set">حفظ الإعدادات</button>
+      <div class="muted" id="last-upd" style="width:100%"></div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab on" data-tab="results">النتائج</button>
+      <button class="tab" data-tab="analysis">تحليل الأخطاء</button>
+      <button class="tab" data-tab="students">المتدربات والرموز</button>
+      <button class="tab" data-tab="questions">الأسئلة</button>
+    </div>
+
+    <section id="tab-results"></section>
+    <section id="tab-analysis" class="hidden"></section>
+    <section id="tab-students" class="hidden"></section>
+    <section id="tab-questions" class="hidden"></section>
+  </main>
+</div>
+
+<div id="overlay" class="overlay hidden"><div id="modal" class="modal"></div></div>
+
+<script src="config.js"></script>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const CFG = window.EXAM_CONFIG || {};
+  const BASE = String(CFG.SUPABASE_URL || "").replace(/\/+$/, "");
+  const KEY = String(CFG.SUPABASE_ANON_KEY || "");
+  const configured = /^https?:\/\//.test(BASE) && KEY.length > 20;
+  const SS = { get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch {} }, del: (k) => { try { sessionStorage.removeItem(k); } catch {} } };
+  let tok = SS.get("adm_tok"), rtok = SS.get("adm_rtok");
+  const D = { overview: [], qstats: [], settings: null };
+  let currentTab = "results", sortBy = "name";
+
+  /* ---------- أدوات ---------- */
+  function h(tag, props, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (k === "class") e.className = v;
+      else if (k === "on") for (const [ev, fn] of Object.entries(v)) e.addEventListener(ev, fn);
+      else if (k === "text") e.textContent = v;
+      else if (v === true) e.setAttribute(k, "");
+      else if (v !== false && v != null) e.setAttribute(k, v);
+    }
+    for (const kid of kids.flat()) { if (kid == null || kid === false) continue; e.append(kid.nodeType ? kid : document.createTextNode(String(kid))); }
+    return e;
+  }
+  function toast(text, bad) { const t = h("div", { class: "toast" + (bad ? " bad" : ""), text }); document.body.append(t); setTimeout(() => t.remove(), 3200); }
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  const pcls = (p) => (p >= 75 ? "p-hi" : p >= 55 ? "p-mid" : "p-lo");
+  const fcls = (p) => (p >= 70 ? "f-hi" : p >= 50 ? "f-mid" : "f-lo");
+  function fmt(iso, withDate) {
+    if (!iso) return "—"; const d = new Date(iso);
+    try { return new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", withDate ? { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" } : { hour: "2-digit", minute: "2-digit" }).format(d); }
+    catch { return d.toLocaleString(); }
+  }
+  function minutes(a, b) { return a && b ? Math.round(((new Date(b) - new Date(a)) / 60000) * 10) / 10 : null; }
+  function csvCell(v) { const s = v == null ? "" : String(v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+  function download(name, rows) {
+    const blob = new Blob(["﻿" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = h("a", { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  async function copy(text, ok) {
+    try { await navigator.clipboard.writeText(text); toast(ok || "تم النسخ"); }
+    catch { const ta = h("textarea", { style: "position:fixed;opacity:0" }); ta.value = text; document.body.append(ta); ta.select(); try { document.execCommand("copy"); toast(ok || "تم النسخ"); } catch { toast("تعذّر النسخ", true); } ta.remove(); }
+  }
+  function openModal(content, wide) { const m = $("modal"); m.className = "modal" + (wide ? " wide" : ""); m.textContent = ""; m.append(content); $("overlay").classList.remove("hidden"); }
+  function closeModal() { $("overlay").classList.add("hidden"); $("modal").textContent = ""; }
+  $("overlay").addEventListener("mousedown", (e) => { if (e.target === $("overlay")) closeModal(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+  function confirmBox(title, body, okText) {
+    return new Promise((res) => {
+      const done = (v) => { closeModal(); res(v); };
+      openModal(h("div", {}, h("h2", { text: title }), h("p", { text: body }),
+        h("div", { style: "display:flex;gap:8px;margin-top:14px" }, h("button", { class: "danger", on: { click: () => done(true) }, text: okText || "تأكيد" }), h("button", { class: "ghost", on: { click: () => done(false) }, text: "إلغاء" }))));
+    });
+  }
+
+  /* ---------- الاتصال بـ Supabase ---------- */
+  class ApiError extends Error { constructor(msg, status, code) { super(msg); this.status = status; this.code = code; } }
+  async function refreshToken() {
+    if (!rtok) return false;
+    try {
+      const res = await fetch(`${BASE}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: rtok }) });
+      if (!res.ok) return false; const j = await res.json(); tok = j.access_token; rtok = j.refresh_token || rtok; SS.set("adm_tok", tok); SS.set("adm_rtok", rtok); return true;
+    } catch { return false; }
+  }
+  async function api(path, { method = "GET", body, prefer, retry = true } = {}) {
+    const headers = { apikey: KEY, "Content-Type": "application/json" };
+    if (tok) headers.Authorization = "Bearer " + tok; else if (KEY.startsWith("eyJ")) headers.Authorization = "Bearer " + KEY;
+    if (prefer) headers.Prefer = prefer;
+    let res;
+    try { res = await fetch(BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }); }
+    catch { throw new ApiError("تعذّر الاتصال بالخادم", 0); }
+    if (res.status === 401 && retry && (await refreshToken())) return api(path, { method, body, prefer, retry: false });
+    const text = await res.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch {}
+    if (!res.ok) {
+      if (res.status === 401) { logout(true); }
+      const msg = (data && (data.message || data.error_description || data.msg)) || "خطأ " + res.status;
+      throw new ApiError(msg, res.status, data && data.code);
+    }
+    return data;
+  }
+  const rpc = (fn, args) => api(`/rest/v1/rpc/${fn}`, { method: "POST", body: args || {} });
+
+  /* ---------- الدخول والخروج ---------- */
+  async function login() {
+    const err = $("login-err"); err.classList.add("hidden");
+    if (!configured) { err.textContent = "لم تُضبط إعدادات الاتصال في ملف config.js."; err.classList.remove("hidden"); return; }
+    $("btn-login").disabled = true;
+    try {
+      const res = await fetch(`${BASE}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email: $("em").value.trim(), password: $("pw").value }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(res.status === 400 ? "البريد أو كلمة المرور غير صحيحين." : (j.error_description || j.msg || "تعذّر الدخول"));
+      tok = j.access_token; rtok = j.refresh_token; SS.set("adm_tok", tok); SS.set("adm_rtok", rtok || "");
+      await enter();
+    } catch (e) { err.textContent = e.message === "Failed to fetch" ? "تعذّر الاتصال بالخادم." : e.message; err.classList.remove("hidden"); }
+    $("btn-login").disabled = false;
+  }
+  function logout(expired) {
+    tok = rtok = null; SS.del("adm_tok"); SS.del("adm_rtok");
+    $("app").classList.add("hidden"); $("login").classList.remove("hidden"); $("pw").value = "";
+    if (expired) { const e = $("login-err"); e.textContent = "انتهت الجلسة، سجّلي الدخول من جديد."; e.classList.remove("hidden"); }
+  }
+  async function enter() {
+    try { await loadAll(); }
+    catch (e) {
+      if (e.code === "42501" || /not allowed/i.test(e.message)) { logout(); const er = $("login-err"); er.textContent = "هذا الحساب غير مسجّل كمعلمة. أضيفي بريدك إلى جدول teachers (الخطوة 4 في الدليل)."; er.classList.remove("hidden"); return; }
+      if (e.status !== 401) { const er = $("login-err"); er.textContent = e.message; er.classList.remove("hidden"); }
+      return;
+    }
+    $("login").classList.add("hidden"); $("app").classList.remove("hidden"); renderAll();
+  }
+
+  /* ---------- تحميل البيانات ---------- */
+  async function loadAll() {
+    const [ov, qs, st] = await Promise.all([rpc("admin_overview"), rpc("admin_question_stats"), api("/rest/v1/exam_settings?id=eq.1&select=*")]);
+    D.overview = ov || []; D.qstats = qs || []; D.settings = (st && st[0]) || { title: "", duration_minutes: 25, is_open: false };
+    $("last-upd").textContent = "آخر تحديث: " + new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date());
+  }
+  async function reload(quiet) { try { await loadAll(); renderAll(); if (!quiet) toast("تم التحديث"); } catch (e) { if (!quiet || e.status !== 401) toast(e.message, true); } }
+
+  /* ---------- الإعدادات ---------- */
+  function renderSettings() {
+    const s = D.settings; $("pill").textContent = s.is_open ? "مفتوح" : "مغلق"; $("pill").className = "pill " + (s.is_open ? "open" : "closed");
+    $("btn-toggle").textContent = s.is_open ? "إغلاق الاختبار" : "فتح الاختبار";
+    if (document.activeElement !== $("set-title")) $("set-title").value = s.title; if (document.activeElement !== $("set-dur")) $("set-dur").value = s.duration_minutes;
+  }
+  async function patchSettings(patch) {
+    const r = await api("/rest/v1/exam_settings?id=eq.1", { method: "PATCH", body: patch, prefer: "return=representation" });
+    if (!r || !r.length) throw new Error("لم يتم الحفظ (تأكدي أن بريدك في جدول teachers)");
+    D.settings = r[0]; renderSettings();
+  }
+  $("btn-toggle").addEventListener("click", async () => {
+    const opening = !D.settings.is_open;
+    if (!opening && !(await confirmBox("إغلاق الاختبار", "لن تتمكن من البدء إلا من بدأت سابقاً. هل تريدين الإغلاق؟", "إغلاق"))) return;
+    try { await patchSettings({ is_open: opening }); toast(opening ? "تم فتح الاختبار" : "تم إغلاق الاختبار"); } catch (e) { toast(e.message, true); }
+  });
+  $("btn-save-set").addEventListener("click", async () => {
+    const dur = parseInt($("set-dur").value, 10), title = $("set-title").value.trim();
+    if (!title || !(dur >= 1 && dur <= 240)) { toast("تأكدي من العنوان والمدة (1 إلى 240)", true); return; }
+    try { await patchSettings({ title, duration_minutes: dur }); toast("تم حفظ الإعدادات"); } catch (e) { toast(e.message, true); }
+  });
+  $("btn-refresh").addEventListener("click", () => reload(false));
+  $("btn-logout").addEventListener("click", () => logout(false));
+
+  /* ---------- التبويبات ---------- */
+  document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
+    currentTab = b.dataset.tab; document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t === b));
+    for (const t of ["results", "analysis", "students", "questions"]) $("tab-" + t).classList.toggle("hidden", t !== currentTab);
+  }));
+  function renderAll() { renderSettings(); renderResults(); renderAnalysis(); renderStudents(); renderQuestions(); }
+
+  /* ---------- 1) النتائج ---------- */
+  function statusOf(o) { return o.submitted_at ? "done" : o.started_at ? "wait" : "none"; }
+  function renderResults() {
+    const root = $("tab-results"); root.textContent = "";
+    const ov = D.overview, done = ov.filter((o) => o.submitted_at), wait = ov.filter((o) => o.started_at && !o.submitted_at);
+    const ps = done.map((o) => pct(o.score, o.total)), avg = ps.length ? Math.round(ps.reduce((a, b) => a + b, 0) / ps.length) : null;
+    root.append(h("div", { class: "stats" },
+      [["المتدربات", ov.length], ["سلّمن", done.length], ["جارٍ الاختبار", wait.length], ["لم يبدأن", ov.length - done.length - wait.length], ["المتوسط", avg == null ? "—" : avg + "%"], ["الأعلى", ps.length ? Math.max(...ps) + "%" : "—"], ["الأدنى", ps.length ? Math.min(...ps) + "%" : "—"]]
+        .map(([l, v]) => h("div", { class: "stat" }, h("b", { text: v }), h("span", { text: l })))));
+    const sel = h("select", { style: "width:auto", "aria-label": "الترتيب", on: { change: (e) => { sortBy = e.target.value; renderResults(); } } },
+      [["name", "ترتيب: الاسم"], ["high", "ترتيب: الأعلى درجة"], ["low", "ترتيب: الأقل درجة"]].map(([v, t]) => h("option", { value: v, selected: sortBy === v, text: t })));
+    root.append(h("div", { class: "toolbar" }, sel, h("div", { class: "sp" }),
+      h("button", { class: "ghost", on: { click: exportResults }, text: "تصدير النتائج (Excel)" })));
+    if (!ov.length) { root.append(h("div", { class: "card muted", text: "لم تُضَف متدربات بعد. اذهبي إلى تبويب «المتدربات والرموز» لإضافتهن وتوليد رموزهن." })); return; }
+    const rows = ov.slice();
+    const sc = (o) => (o.submitted_at ? pct(o.score, o.total) : -1);
+    if (sortBy === "high") rows.sort((a, b) => sc(b) - sc(a)); else if (sortBy === "low") rows.sort((a, b) => (a.submitted_at ? 0 : 1) - (b.submitted_at ? 0 : 1) || sc(a) - sc(b));
+    const tb = h("tbody");
+    rows.forEach((o, i) => {
+      const st = statusOf(o), p = pct(o.score, o.total), mins = minutes(o.started_at, o.submitted_at);
+      tb.append(h("tr", {},
+        h("td", { class: "num", text: i + 1 }), h("td", { text: o.name }), h("td", {}, h("span", { class: "codechip", text: o.code })),
+        h("td", {}, h("span", { class: "badge " + (st === "done" ? "b-ok" : st === "wait" ? "b-wait" : "b-none"), text: st === "done" ? "سلّمت" : st === "wait" ? "جارية منذ " + fmt(o.started_at) : "لم تبدأ" })),
+        h("td", { class: "num", text: st === "done" ? `${o.score} / ${o.total}` : "—" }),
+        h("td", {}, st === "done" ? h("span", { class: "pct " + pcls(p), text: p + "%" }) : "—"),
+        h("td", { class: "num", text: mins == null ? "—" : mins + " د" }),
+        h("td", {}, o.is_late ? h("span", { class: "badge b-bad", text: "تسليم متأخر" }) : null, o.tab_switches > 0 ? h("span", { class: "badge b-wait", text: `غادرت الصفحة ${o.tab_switches}` }) : null),
+        h("td", { style: "white-space:nowrap" },
+          st === "done" ? h("button", { class: "sm ghost", on: { click: () => showDetail(o) }, text: "التفاصيل" }) : null, " ",
+          st !== "none" ? h("button", { class: "sm danger", on: { click: () => resetAttempt(o) }, text: "إعادة فتح" }) : null)));
+    });
+    root.append(h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, ["#", "الاسم", "الرمز", "الحالة", "الدرجة", "النسبة", "الزمن", "ملاحظات", ""].map((t) => h("th", { text: t })))), tb)));
+    root.append(h("p", { class: "muted", text: "«غادرت الصفحة» تعني أن الطالبة انتقلت لتطبيق أو تبويب آخر أثناء الاختبار؛ قد يكون بسبب رسالة أو اتصال، فاعتبريه مؤشراً لا دليلاً. «إعادة فتح» تحذف محاولة الطالبة وتسمح لها بالبدء من جديد (للأعطال التقنية)." }));
+  }
+  function exportResults() {
+    const rows = [["الاسم", "الرمز", "الحالة", "الدرجة", "الإجمالي", "النسبة %", "الزمن (دقيقة)", "تسليم متأخر", "مرات مغادرة الصفحة"]];
+    D.overview.forEach((o) => { const st = statusOf(o); rows.push([o.name, o.code, st === "done" ? "سلّمت" : st === "wait" ? "جارية" : "لم تبدأ", o.score ?? "", o.total ?? "", st === "done" ? pct(o.score, o.total) : "", minutes(o.started_at, o.submitted_at) ?? "", o.is_late ? "نعم" : "", o.tab_switches || ""]); });
+    download("نتائج-الاختبار-النظري.csv", rows);
+  }
+  async function resetAttempt(o) {
+    if (!(await confirmBox("إعادة فتح الاختبار", `سيتم حذف محاولة «${o.name}» ودرجتها، وتستطيع البدء من جديد بنفس رمزها. هل أنتِ متأكدة؟`, "حذف المحاولة"))) return;
+    try { await api("/rest/v1/attempts?student_code=eq." + encodeURIComponent(o.code), { method: "DELETE" }); toast("تمت إعادة فتح الاختبار لـ " + o.name); await reload(true); } catch (e) { toast(e.message, true); }
+  }
+  async function showDetail(o) {
+    let rows; try { rows = await rpc("admin_student_detail", { p_code: o.code }); } catch (e) { toast(e.message, true); return; }
+    const wrong = rows.filter((r) => !r.is_correct);
+    openModal(h("div", {},
+      h("div", { class: "qh" }, h("div", {}, h("h2", { text: o.name }), h("div", { class: "muted", text: `الدرجة ${o.score} من ${o.total} (${pct(o.score, o.total)}%) · أخطأت في ${wrong.length} سؤال` })), h("button", { class: "ghost sm", on: { click: closeModal }, text: "إغلاق" })),
+      h("div", { style: "margin-top:10px" }, rows.map((r, i) => h("div", { class: "det" },
+        h("div", { class: "ic " + (r.is_correct ? "y" : "n"), text: r.is_correct ? "✓" : "✗" }),
+        h("div", {}, h("div", {}, h("b", { text: (i + 1) + ". " }), r.prompt, h("span", { class: "tag", text: r.skill })),
+          r.is_correct ? h("div", { class: "muted", text: "إجابتها: " + r.chosen_text }) :
+            h("div", { class: "muted" }, "اختارت: ", h("span", { style: "color:var(--bad);font-weight:700", text: r.chosen_text || "(لم تُجب)" }), " · الصحيح: ", h("span", { style: "color:var(--ok);font-weight:700", text: r.correct_text }))))))), true);
+  }
+
+  /* ---------- 2) تحليل الأخطاء ---------- */
+  function renderAnalysis() {
+    const root = $("tab-analysis"); root.textContent = "";
+    const answered = D.qstats.reduce((a, q) => a + q.total, 0);
+    if (!answered) { root.append(h("div", { class: "card muted", text: "لا توجد إجابات مسلَّمة بعد. سيظهر هنا تحليل الأخطاء بعد أن تسلّم الطالبات اختباراتهن." })); return; }
+    const skills = {};
+    D.qstats.forEach((q) => { const s = (skills[q.skill] ||= { total: 0, wrong: 0, qs: 0 }); s.total += q.total; s.wrong += q.wrong; s.qs++; });
+    const list = Object.entries(skills).map(([k, v]) => ({ skill: k, ...v, ok: pct(v.total - v.wrong, v.total) })).sort((a, b) => a.ok - b.ok);
+    root.append(h("div", { class: "card" }, h("h2", { text: "نسبة الإجابات الصحيحة حسب المهارة" }),
+      h("p", { class: "muted", text: "مرتبة من الأضعف إلى الأقوى. المهارات الحمراء (أقل من 50%) هي الأولى بإعادة الشرح." }),
+      h("div", { class: "bars" }, list.map((s) => h("div", { class: "row" }, h("div", { class: "lab", text: s.skill }),
+        h("div", { class: "track" }, h("div", { class: "fill " + fcls(s.ok), style: `width:${s.ok}%` })), h("div", { class: "val", text: s.ok + "%" }))))));
+    const qs = D.qstats.filter((q) => q.total > 0).map((q) => ({ ...q, wp: pct(q.wrong, q.total) })).sort((a, b) => b.wp - a.wp);
+    const tb = h("tbody");
+    qs.forEach((q) => {
+      const wrongs = q.dist.map((n, i) => ({ n, i })).filter((x) => x.i !== q.correct).sort((a, b) => b.n - a.n), top = wrongs[0];
+      tb.append(h("tr", {},
+        h("td", { style: "min-width:260px" }, q.prompt, h("span", { class: "tag", text: q.skill }),
+          h("details", {}, h("summary", { text: "توزيع الإجابات" }), h("ul", { class: "dist" }, q.options.map((o, i) => h("li", { class: i === q.correct ? "cor" : "", text: `${o} — ${q.dist[i]}${i === q.correct ? " ✓" : ""}` }))))),
+        h("td", {}, h("span", { class: "pct " + pcls(100 - q.wp), text: q.wp + "%" })),
+        h("td", { class: "num", text: `${q.wrong} من ${q.total}` }),
+        h("td", { text: top && top.n > 0 ? `${q.options[top.i]} (${top.n})` : "—" })));
+    });
+    root.append(h("div", { class: "card", style: "margin-top:14px" }, h("h2", { text: "الأسئلة الأكثر خطأً" }),
+      h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, ["السؤال", "نسبة الخطأ", "عدد الأخطاء", "أكثر خيار خاطئ اختارنه"].map((t) => h("th", { text: t })))), tb))));
+    root.append(h("div", { style: "margin-top:12px" }, h("button", { class: "ghost", on: { click: exportAnalysis }, text: "تصدير التحليل (Excel)" })));
+  }
+  function exportAnalysis() {
+    const rows = [["رقم السؤال", "المهارة", "السؤال", "عدد من أجبن", "عدد الأخطاء", "نسبة الخطأ %", "الإجابة الصحيحة"]];
+    D.qstats.forEach((q) => rows.push([q.id, q.skill, q.prompt, q.total, q.wrong, pct(q.wrong, q.total), q.options[q.correct]]));
+    download("تحليل-الأسئلة.csv", rows);
+  }
+
+  /* ---------- 3) المتدربات والرموز ---------- */
+  function examLink() { return localStorage.getItem("exam_link") || new URL("index.html", location.href).href; }
+  function waMessage(o) { return `السلام عليكم ورحمة الله ${o.name}،\nرابط الاختبار النظري لمادة Word:\n${examLink()}\nرمز دخولك: ${o.code}\n• المدة ${D.settings.duration_minutes} دقيقة، ومحاولة واحدة فقط.\n• الرمز خاص بكِ فلا تشاركيه مع أحد.\nبالتوفيق 🌸`; }
+  function genCode(taken) { for (let i = 0; i < 200; i++) { const a = new Uint32Array(1); crypto.getRandomValues(a); const c = String(100000 + (a[0] % 900000)); if (!taken.has(c)) { taken.add(c); return c; } } throw new Error("تعذّر توليد رمز فريد"); }
+  function renderStudents() {
+    const root = $("tab-students"); root.textContent = "";
+    const ta = h("textarea", { rows: 5, placeholder: "اكتبي أو الصقي أسماء المتدربات، اسم في كل سطر", "aria-label": "أسماء المتدربات" });
+    const link = h("input", { type: "text", dir: "ltr", value: examLink(), "aria-label": "رابط الاختبار", on: { change: (e) => { localStorage.setItem("exam_link", e.target.value.trim()); renderStudents(); } } });
+    root.append(h("div", { class: "card" }, h("h2", { text: "إضافة متدربات" }), ta,
+      h("div", { class: "toolbar", style: "margin-top:10px" }, h("button", { on: { click: () => addStudents(ta) }, text: "توليد الرموز وإضافتهن" }), h("span", { class: "muted", text: "لكل متدربة رمز من 6 أرقام يُرسَل لها وحدها." }))));
+    root.append(h("div", { class: "card", style: "margin-top:12px" }, h("label", { class: "f", style: "margin-top:0", text: "رابط صفحة الاختبار (يدخل في رسالة الواتساب؛ عدّليه إن كان مختلفاً)" }), link));
+    const ov = D.overview;
+    root.append(h("div", { class: "toolbar", style: "margin-top:14px" }, h("h2", { style: "margin:0", text: `القائمة (${ov.length})` }), h("div", { class: "sp" }),
+      h("button", { class: "ghost", on: { click: () => copy(ov.map((o) => `${o.name}\t${o.code}`).join("\n"), "تم نسخ الأسماء والرموز") }, text: "نسخ الأسماء والرموز" }),
+      h("button", { class: "ghost", on: { click: () => download("رموز-المتدربات.csv", [["الاسم", "الرمز"], ...ov.map((o) => [o.name, o.code])]) }, text: "تنزيل (Excel)" })));
+    if (!ov.length) { root.append(h("div", { class: "card muted", text: "لا توجد متدربات بعد." })); return; }
+    root.append(h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, ["الاسم", "الرمز", "إرسال", ""].map((t) => h("th", { text: t })))),
+      h("tbody", {}, ov.map((o) => h("tr", {}, h("td", { text: o.name }), h("td", {}, h("span", { class: "codechip", text: o.code })),
+        h("td", {}, h("button", { class: "sm ghost", on: { click: () => copy(waMessage(o), "تم نسخ الرسالة، الصقيها في الواتساب") }, text: "نسخ رسالة واتساب" })),
+        h("td", {}, h("button", { class: "sm danger", on: { click: () => delStudent(o) }, text: "حذف" }))))))));
+  }
+  async function addStudents(ta) {
+    const names = [...new Set(ta.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean))];
+    if (!names.length) { toast("اكتبي اسماً واحداً على الأقل", true); return; }
+    const taken = new Set(D.overview.map((o) => o.code));
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const rows = names.map((name) => ({ name, code: genCode(taken) }));
+      try { await api("/rest/v1/students", { method: "POST", body: rows, prefer: "return=minimal" }); toast(`تمت إضافة ${rows.length} متدربة`); ta.value = ""; await reload(true); return; }
+      catch (e) { if (e.status !== 409) { toast(e.message, true); return; } rows.forEach((r) => taken.add(r.code)); }
+    }
+    toast("تعذّر توليد رموز فريدة، حاولي مرة أخرى", true);
+  }
+  async function delStudent(o) {
+    if (!(await confirmBox("حذف متدربة", `سيتم حذف «${o.name}» وأي نتيجة لها. هل أنتِ متأكدة؟`, "حذف"))) return;
+    try { await api("/rest/v1/students?code=eq." + encodeURIComponent(o.code), { method: "DELETE" }); toast("تم الحذف"); await reload(true); } catch (e) { toast(e.message, true); }
+  }
+
+  /* ---------- 4) الأسئلة ---------- */
+  function renderQuestions() {
+    const root = $("tab-questions"); root.textContent = "";
+    root.append(h("div", { class: "warnbox", text: "لا تعدّلي الأسئلة أو ترتيب خياراتها بعد أن تبدأ الطالبات الاختبار، فذلك يغيّر النتائج المحسوبة. التعديل قبل فتح الاختبار آمن." }));
+    root.append(h("div", { class: "toolbar" }, h("button", { on: { click: () => editQuestion(null) }, text: "+ إضافة سؤال" }), h("span", { class: "muted", text: `عدد الأسئلة: ${D.qstats.length}` })));
+    D.qstats.forEach((q, i) => root.append(h("div", { class: "qcard" },
+      h("div", { class: "qh" }, h("div", {}, h("b", { text: (i + 1) + ". " }), q.prompt, h("span", { class: "tag", text: q.skill })),
+        h("div", { style: "white-space:nowrap" }, h("button", { class: "sm ghost", on: { click: () => editQuestion(q) }, text: "تعديل" }), " ", h("button", { class: "sm danger", on: { click: () => delQuestion(q) }, text: "حذف" }))),
+      h("ol", { type: "1" }, q.options.map((o, k) => h("li", { class: k === q.correct ? "cor" : "", text: o + (k === q.correct ? "  ✓" : "") }))))));
+  }
+  function editQuestion(q) {
+    const isNew = !q, skills = [...new Set(D.qstats.map((x) => x.skill))];
+    const skill = h("input", { type: "text", list: "skills-dl", value: q ? q.skill : "" });
+    const prompt = h("textarea", { rows: 3 }); prompt.value = q ? q.prompt : "";
+    const opts = q ? q.options.slice() : ["", "", "", ""]; let correct = q ? q.correct : 0;
+    const box = h("div");
+    const draw = () => { box.textContent = ""; opts.forEach((o, i) => {
+      const inp = h("input", { type: "text", value: o, "aria-label": "الخيار " + (i + 1), on: { input: (e) => (opts[i] = e.target.value) } });
+      box.append(h("div", { class: "optrow" }, h("input", { type: "radio", name: "cor", checked: i === correct, "aria-label": "الإجابة الصحيحة", on: { change: () => (correct = i) } }), inp,
+        opts.length > 2 ? h("button", { class: "sm danger", on: { click: () => { opts.splice(i, 1); if (correct >= opts.length) correct = 0; else if (i < correct) correct--; draw(); } }, text: "×" }) : null)); }); };
+    draw();
+    const save = async () => {
+      const cleaned = opts.map((s) => s.trim()); const p = prompt.value.trim(), sk = skill.value.trim();
+      if (!p || !sk || cleaned.some((s) => !s) || new Set(cleaned).size !== cleaned.length) { toast("أكملي السؤال والمهارة وكل الخيارات (بدون تكرار)", true); return; }
+      const id = isNew ? Math.max(0, ...D.qstats.map((x) => x.id)) + 1 : q.id;
+      try {
+        await api("/rest/v1/questions?on_conflict=id", { method: "POST", body: [{ id, skill: sk, prompt: p, options: cleaned }], prefer: "resolution=merge-duplicates,return=minimal" });
+        await api("/rest/v1/answer_key?on_conflict=question_id", { method: "POST", body: [{ question_id: id, correct }], prefer: "resolution=merge-duplicates,return=minimal" });
+        closeModal(); toast("تم حفظ السؤال"); await reload(true);
+      } catch (e) { toast(e.message, true); }
+    };
+    openModal(h("div", {}, h("h2", { text: isNew ? "سؤال جديد" : "تعديل السؤال" }),
+      h("datalist", { id: "skills-dl" }, skills.map((s) => h("option", { value: s }))),
+      h("label", { class: "f", text: "المهارة (لتحليل الأخطاء)" }), skill, h("label", { class: "f", text: "نص السؤال" }), prompt,
+      h("label", { class: "f", text: "الخيارات (حددي الدائرة بجانب الإجابة الصحيحة)" }), box,
+      h("button", { class: "ghost sm", on: { click: () => { if (opts.length < 6) { opts.push(""); draw(); } } }, text: "+ إضافة خيار" }),
+      h("div", { style: "display:flex;gap:8px;margin-top:16px" }, h("button", { on: { click: save }, text: "حفظ" }), h("button", { class: "ghost", on: { click: closeModal }, text: "إلغاء" }))));
+  }
+  async function delQuestion(q) {
+    if (!(await confirmBox("حذف السؤال", "سيُحذف السؤال وإجابات الطالبات عنه. هل أنتِ متأكدة؟", "حذف"))) return;
+    try { await api("/rest/v1/questions?id=eq." + q.id, { method: "DELETE" }); toast("تم حذف السؤال"); await reload(true); } catch (e) { toast(e.message, true); }
+  }
+
+  /* ---------- تشغيل ---------- */
+  $("btn-login").addEventListener("click", login);
+  $("pw").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
+  setInterval(() => { if (tok && currentTab === "results" && document.visibilityState === "visible" && $("overlay").classList.contains("hidden")) reload(true); }, 30000);
+  if (!configured) { const e = $("login-err"); e.textContent = "لم تُضبط إعدادات الاتصال في ملف config.js بعد."; e.classList.remove("hidden"); }
+  else if (tok) enter();
+})();
+</script>
+</body>
+</html>
