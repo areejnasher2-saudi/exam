@@ -194,7 +194,7 @@
   function shuffled(arr, rand) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
   /* ---------- الحالة ---------- */
-  const S = { attemptId: null, name: "", questions: [], answers: {}, deadline: 0, tabSwitches: 0, active: false, submitting: false, tick: null };
+  const S = { attemptId: null, name: "", questions: [], answers: {}, deadline: 0, tabSwitches: 0, active: false, submitting: false, tick: null, log: [], t0: 0, away: null };
   let settings = null;
 
   /* ---------- الشاشة الأولى ---------- */
@@ -238,6 +238,14 @@
     S.answers = {}; const ids = new Set(qs.map((q) => q.id));
     for (const [k, v] of Object.entries(saved)) if (ids.has(+k) && Number.isInteger(v)) S.answers[k] = v;
     const savedTabs = parseInt(lsGet("exam_tabs_" + S.attemptId) || "0", 10); if (savedTabs > 0) S.tabSwitches = savedTabs;
+    // سجل السلوك: زمن البداية يُحسب من وقت بدء المحاولة في الخادم فيبقى ثابتاً بعد التحديث
+    const dur = settings && settings.duration_minutes ? settings.duration_minutes * 60 : 0;
+    const savedT0 = parseInt(lsGet("exam_t0_" + S.attemptId) || "0", 10);
+    S.t0 = savedT0 > 0 ? savedT0 : Date.now() - Math.max(0, dur - r.seconds_left) * 1000;
+    lsSet("exam_t0_" + S.attemptId, String(S.t0));
+    S.log = []; S.away = null;
+    try { const sl = JSON.parse(lsGet("exam_log_" + S.attemptId) || "[]"); if (Array.isArray(sl)) S.log = sl; } catch {}
+    if (S.log.length) pushEv({ k: "resume", t: nowMs() });
 
     const order = shuffled(qs, rng(seedFrom(S.attemptId)));
     S.questions = order;
@@ -261,7 +269,7 @@
         const lab = document.createElement("label"); lab.className = "opt";
         const inp = document.createElement("input"); inp.type = "radio"; inp.name = "r" + q.id; inp.value = orig;
         if (S.answers[q.id] === orig) { inp.checked = true; fs.classList.add("answered"); }
-        inp.addEventListener("change", () => { S.answers[q.id] = orig; lsSet("exam_ans_" + S.attemptId, JSON.stringify(S.answers)); fs.classList.add("answered"); updateProgress(); });
+        inp.addEventListener("change", () => { const had = q.id in S.answers; S.answers[q.id] = orig; pushEv({ k: "a", t: nowMs(), q: q.id, i: i + 1, c: had ? 1 : 0 }); lsSet("exam_ans_" + S.attemptId, JSON.stringify(S.answers)); fs.classList.add("answered"); updateProgress(); });
         const l = document.createElement("span"); l.className = "l"; l.textContent = LETTERS[pos];
         const t = document.createElement("span"); t.className = "t"; t.textContent = q.options[orig];
         lab.append(inp, l, t); wrap.append(lab);
@@ -284,9 +292,37 @@
     if (left <= 0 && S.active && !S.submitting) submitExam(true);
   }
 
+  /* ---------- سجل السلوك أثناء الاختبار ---------- */
+  const nowMs = () => Date.now() - S.t0;
+  function pushEv(ev) {
+    if (S.log.length >= 600 && ev.k !== "out" && ev.k !== "in") return;
+    S.log.push(ev);
+    if (S.attemptId) lsSet("exam_log_" + S.attemptId, JSON.stringify(S.log));
+  }
+  function curQ() {
+    const els = [...document.querySelectorAll("#qs fieldset.q")], mid = innerHeight * 0.45; let best = null, bd = 1e9;
+    els.forEach((el, i) => { const r = el.getBoundingClientRect(); const d = r.top <= mid && r.bottom >= mid ? 0 : Math.min(Math.abs(r.top - mid), Math.abs(r.bottom - mid)); if (d < bd) { bd = d; best = { id: +el.id.slice(1), i: i + 1 }; } });
+    return best || { id: 0, i: 0 };
+  }
+  function awayStart(why) {
+    if (!S.active || S.submitting || S.leaving) return;
+    if (S.away) { if (why === "hidden") S.away.w = "hidden"; return; }
+    const q = curQ(); S.away = { t: nowMs(), q: q.id, i: q.i, w: why };
+  }
+  function awayEnd() {
+    if (!S.away) return; const a = S.away; S.away = null;
+    if (nowMs() - a.t < 3000) return; // لحظات قصيرة جداً (نقرة على شريط المتصفح مثلاً) لا تُسجَّل
+    S.tabSwitches++; lsSet("exam_tabs_" + S.attemptId, String(S.tabSwitches));
+    pushEv({ k: "out", t: a.t, q: a.q, i: a.i, w: a.w }); pushEv({ k: "in", t: nowMs() });
+  }
   document.addEventListener("visibilitychange", () => {
-    if (S.active && !S.submitting && !S.leaving && document.visibilityState === "hidden") { S.tabSwitches++; lsSet("exam_tabs_" + S.attemptId, String(S.tabSwitches)); }
+    if (document.visibilityState === "hidden") awayStart("hidden"); else if (document.hasFocus()) awayEnd();
   });
+  window.addEventListener("blur", () => awayStart("blur"));
+  window.addEventListener("focus", () => awayEnd());
+  for (const ev of ["copy", "cut"]) document.addEventListener(ev, () => { if (!S.active || S.submitting) return; const q = curQ(); pushEv({ k: "copy", t: nowMs(), q: q.id, i: q.i, n: String(getSelection() || "").length }); });
+  document.addEventListener("contextmenu", () => { if (!S.active || S.submitting) return; const q = curQ(); pushEv({ k: "ctx", t: nowMs(), q: q.id, i: q.i }); });
+  window.addEventListener("beforeprint", () => { if (S.active) pushEv({ k: "print", t: nowMs() }); });
   window.addEventListener("beforeunload", (e) => { if (S.active && !S.submitting) { S.leaving = true; setTimeout(() => { S.leaving = false; }, 1500); e.preventDefault(); e.returnValue = ""; } });
 
   async function onSubmitClick() {
@@ -302,16 +338,16 @@
   }
 
   async function submitExam(auto) {
-    if (S.submitting) return; S.submitting = true;
+    if (S.submitting) return; awayEnd(); S.submitting = true;
     $("btn-submit").disabled = true; document.querySelectorAll("#qs input").forEach((i) => (i.disabled = true));
     note($("exam-msg"), auto ? "انتهى الوقت… جارٍ تسليم إجاباتكِ تلقائياً." : "جارٍ تسليم الإجابات…", "info");
     const payload = Object.entries(S.answers).map(([q, c]) => ({ q: +q, c }));
     for (;;) {
       try {
-        const r = await rpc("submit_attempt", { p_attempt: S.attemptId, p_answers: payload, p_tab_switches: S.tabSwitches });
+        const r = await rpc("submit_attempt", { p_attempt: S.attemptId, p_answers: payload, p_tab_switches: S.tabSwitches, p_events: S.log.slice(0, 600) });
         if (r && (r.status === "ok" || r.status === "already")) {
           S.active = false; clearInterval(S.tick);
-          lsDel(LS_CODE); lsDel("exam_ans_" + S.attemptId); lsDel("exam_tabs_" + S.attemptId);
+          lsDel(LS_CODE); lsDel("exam_ans_" + S.attemptId); lsDel("exam_tabs_" + S.attemptId); lsDel("exam_log_" + S.attemptId); lsDel("exam_t0_" + S.attemptId);
           showResult(S.name, r.score, r.total, false); return;
         }
         throw new Error("bad status");
