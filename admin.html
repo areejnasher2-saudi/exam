@@ -145,7 +145,7 @@
   const configured = /^https?:\/\//.test(BASE) && KEY.length > 20;
   const SS = { get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch {} }, del: (k) => { try { sessionStorage.removeItem(k); } catch {} } };
   let tok = SS.get("adm_tok"), rtok = SS.get("adm_rtok");
-  const D = { overview: [], qstats: [], settings: null };
+  const D = { overview: [], qstats: [], settings: null, logs: {} };
   let currentTab = "results", sortBy = "name";
 
   /* ---------- أدوات ---------- */
@@ -250,7 +250,8 @@
 
   /* ---------- تحميل البيانات ---------- */
   async function loadAll() {
-    const [ov, qs, st] = await Promise.all([rpc("admin_overview"), rpc("admin_question_stats"), api("/rest/v1/exam_settings?id=eq.1&select=*")]);
+    const [ov, qs, st, lg] = await Promise.all([rpc("admin_overview"), rpc("admin_question_stats"), api("/rest/v1/exam_settings?id=eq.1&select=*"), rpc("admin_attempt_logs").catch(() => [])]);
+    D.logs = {}; (lg || []).forEach((x) => { D.logs[x.code] = x; });
     D.overview = ov || []; D.qstats = qs || []; D.settings = (st && st[0]) || { title: "", duration_minutes: 25, is_open: false };
     $("last-upd").textContent = "آخر تحديث: " + new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date());
   }
@@ -288,6 +289,41 @@
   function renderAll() { renderSettings(); renderResults(); renderAnalysis(); renderStudents(); renderQuestions(); }
 
   /* ---------- 1) النتائج ---------- */
+
+  /* ---------- تحليل سجل السلوك ---------- */
+  const fmtT = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  const fmtD = (ms) => { const s = Math.round(ms / 1000); return s < 60 ? s + " ث" : Math.floor(s / 60) + " د " + (s % 60 ? (s % 60) + " ث" : ""); };
+  const W_TXT = { hidden: "غادرت الصفحة (تطبيق أو تبويب آخر، مكالمة، أو قفل الشاشة)", blur: "فقدت الصفحة التركيز (نافذة أخرى مفتوحة بجانبها)" };
+  function analyze(log, okMap) {
+    const ev = ((log && log.events) || []).slice().sort((a, b) => a.t - b.t);
+    const abs = []; let cur = null;
+    ev.forEach((e) => { if (e.k === "out") cur = { t: e.t, q: e.q, w: e.w, dur: 0, after: [] }; else if (e.k === "in" && cur) { cur.dur = e.t - cur.t; cur.back = e.t; abs.push(cur); cur = null; } });
+    abs.forEach((a, i) => { const next = abs[i + 1] ? abs[i + 1].t : Infinity;
+      a.after = ev.filter((e) => e.k === "a" && e.t >= a.back && e.t - a.back <= 60000 && e.t < next).map((e) => ({ ...e, ok: okMap ? okMap[e.q] : undefined, gap: e.t - a.back })); });
+    const copies = ev.filter((e) => e.k === "copy"), ctx = ev.filter((e) => e.k === "ctx").length, resumes = ev.filter((e) => e.k === "resume").length;
+    const total = abs.reduce((a, b) => a + b.dur, 0), longest = abs.reduce((a, b) => Math.max(a, b.dur), 0);
+    const absAns = abs.filter((a) => a.after.length).length;
+    const okAfter = abs.reduce((n, a) => n + a.after.filter((x) => x.ok === true).length, 0), allAfter = abs.reduce((n, a) => n + a.after.length, 0);
+    const reasons = [];
+    if (abs.length >= 3) reasons.push(`خرجت من الصفحة ${abs.length} مرات`);
+    if (total >= 240000) reasons.push(`مجموع غيابها ${fmtD(total)}`);
+    if (absAns >= 2) reasons.push(`أجابت عن أسئلة بعد العودة مباشرة في ${absAns} من خرجاتها`);
+    if (okMap && allAfter >= 2 && okAfter / allAfter >= 0.8) reasons.push(`${okAfter} من ${allAfter} إجابات بعد العودة كانت صحيحة`);
+    if (copies.length) reasons.push(`نسخت نصاً من الاختبار ${copies.length} مرة`);
+    let level = 0, label = "لم تغادر الصفحة", text = "لا توجد مؤشرات: بقيت في صفحة الاختبار ولم تنسخ شيئاً.";
+    if (abs.length || ctx || resumes) { level = 1; label = "غياب عارض"; text = "أقرب لانشغال عارض: غياب قليل ولا يظهر بعده نمط إجابات مريب. غالباً لا يستدعي إجراءً."; }
+    if (reasons.length) { level = 2; label = "يستحق المراجعة"; text = "مؤشرات تستدعي المراجعة: " + reasons.join("، ") + "."; }
+    return { ev, abs, copies, ctx, resumes, total, longest, absAns, level, label, text, reasons, hasLog: ev.length > 0 };
+  }
+  function behaviorBadges(o) {
+    const a = analyze(D.logs[o.code]); const out = [];
+    if (!a.hasLog && !(o.tab_switches > 0)) return out;
+    const cls = a.level === 2 ? "b-bad" : a.level === 1 ? "b-wait" : "b-ok";
+    if (a.abs.length) out.push(h("span", { class: "badge " + cls, text: `خرجت ${a.abs.length} · ${fmtD(a.total)}` }));
+    else if (o.tab_switches > 0) out.push(h("span", { class: "badge b-wait", text: `خرجت ${o.tab_switches} مرة` }));
+    if (a.copies.length) out.push(h("span", { class: "badge b-bad", text: "نسخت نصاً" }));
+    return out;
+  }
   function statusOf(o) { return o.submitted_at ? "done" : o.started_at ? "wait" : "none"; }
   function renderResults() {
     const root = $("tab-results"); root.textContent = "";
@@ -313,28 +349,60 @@
         h("td", { class: "num", text: st === "done" ? `${o.score} / ${o.total}` : "—" }),
         h("td", {}, st === "done" ? h("span", { class: "pct " + pcls(p), text: p + "%" }) : "—"),
         h("td", { class: "num", text: mins == null ? "—" : mins + " د" }),
-        h("td", {}, o.is_late ? h("span", { class: "badge b-bad", text: "تسليم متأخر" }) : null, o.tab_switches > 0 ? h("span", { class: "badge b-wait", text: `غادرت الصفحة ${o.tab_switches}` }) : null),
+        h("td", {}, o.is_late ? h("span", { class: "badge b-bad", text: "تسليم متأخر" }) : null, ...behaviorBadges(o)),
         h("td", { style: "white-space:nowrap" },
           st === "done" ? h("button", { class: "sm ghost", on: { click: () => showDetail(o) }, text: "التفاصيل" }) : null, " ",
           st !== "none" ? h("button", { class: "sm danger", on: { click: () => resetAttempt(o) }, text: "إعادة فتح" }) : null)));
     });
-    root.append(h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, ["#", "الاسم", "الرمز", "الحالة", "الدرجة", "النسبة", "الزمن", "ملاحظات", ""].map((t) => h("th", { text: t })))), tb)));
-    root.append(h("p", { class: "muted", text: "«غادرت الصفحة» تعني أن الطالبة انتقلت لتطبيق أو تبويب آخر أثناء الاختبار؛ قد يكون بسبب رسالة أو اتصال، فاعتبريه مؤشراً لا دليلاً. «إعادة فتح» تحذف محاولة الطالبة وتسمح لها بالبدء من جديد (للأعطال التقنية)." }));
+    root.append(h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, ["#", "الاسم", "الرمز", "الحالة", "الدرجة", "النسبة", "الزمن", "السلوك أثناء الاختبار", ""].map((t) => h("th", { text: t })))), tb)));
+    root.append(h("p", { class: "muted", text: "«خرجت» تعني أن الطالبة غادرت صفحة الاختبار (تطبيق أو تبويب آخر، أو مكالمة)، مع مدة غيابها. اضغطي «التفاصيل» لترين الخط الزمني لكل خروج وما فعلته بعد عودتها. هذه مؤشرات سلوكية وليست إثباتاً؛ الموقع لا يرى ما فتحته الطالبة. «إعادة فتح» تحذف محاولة الطالبة وتسمح لها بالبدء من جديد (للأعطال التقنية)." }));
   }
   function exportResults() {
-    const rows = [["الاسم", "الرمز", "الحالة", "الدرجة", "الإجمالي", "النسبة %", "الزمن (دقيقة)", "تسليم متأخر", "مرات مغادرة الصفحة"]];
-    D.overview.forEach((o) => { const st = statusOf(o); rows.push([o.name, o.code, st === "done" ? "سلّمت" : st === "wait" ? "جارية" : "لم تبدأ", o.score ?? "", o.total ?? "", st === "done" ? pct(o.score, o.total) : "", minutes(o.started_at, o.submitted_at) ?? "", o.is_late ? "نعم" : "", o.tab_switches || ""]); });
+    const rows = [["الاسم", "الرمز", "الحالة", "الدرجة", "الإجمالي", "النسبة %", "الزمن (دقيقة)", "تسليم متأخر", "مرات الخروج من الصفحة", "مجموع الغياب (ثانية)", "مرات النسخ"]];
+    D.overview.forEach((o) => { const st = statusOf(o); rows.push([o.name, o.code, st === "done" ? "سلّمت" : st === "wait" ? "جارية" : "لم تبدأ", o.score ?? "", o.total ?? "", st === "done" ? pct(o.score, o.total) : "", minutes(o.started_at, o.submitted_at) ?? "", o.is_late ? "نعم" : "", analyze(D.logs[o.code]).abs.length || o.tab_switches || "", Math.round(analyze(D.logs[o.code]).total / 1000) || "", analyze(D.logs[o.code]).copies.length || ""]); });
     download("نتائج-الاختبار-النظري.csv", rows);
   }
   async function resetAttempt(o) {
     if (!(await confirmBox("إعادة فتح الاختبار", `سيتم حذف محاولة «${o.name}» ودرجتها، وتستطيع البدء من جديد بنفس رمزها. هل أنتِ متأكدة؟`, "حذف المحاولة"))) return;
     try { await api("/rest/v1/attempts?student_code=eq." + encodeURIComponent(o.code), { method: "DELETE" }); toast("تمت إعادة فتح الاختبار لـ " + o.name); await reload(true); } catch (e) { toast(e.message, true); }
   }
+
+  function behaviorSection(o, rows) {
+    const okMap = {}; const qText = {}; rows.forEach((r) => { okMap[r.q] = r.is_correct; qText[r.q] = r.prompt; });
+    const a = analyze(D.logs[o.code], okMap);
+    const short = (id) => { const t = qText[id] || ""; return t.length > 46 ? t.slice(0, 46) + "…" : t; };
+    const box = h("div", { class: "card", style: "margin-top:12px;background:" + (a.level === 2 ? "var(--bad-soft)" : a.level === 1 ? "var(--amber-soft)" : "var(--ok-soft)") });
+    box.append(h("h2", { style: "margin:0 0 4px", text: "سلوكها أثناء الاختبار: " + a.label }), h("div", { text: a.text }));
+    box.append(h("div", { class: "stats", style: "margin:10px 0 0" },
+      [["مرات الخروج", a.abs.length], ["مجموع الغياب", a.abs.length ? fmtD(a.total) : "—"], ["أطول غياب", a.abs.length ? fmtD(a.longest) : "—"], ["نسخ نص", a.copies.length]]
+        .map(([l, v]) => h("div", { class: "stat" }, h("b", { style: "font-size:20px", text: v }), h("span", { text: l })))));
+    if (!a.hasLog) { box.append(h("div", { class: "muted", style: "margin-top:8px", text: o.tab_switches > 0 ? `سُجّل خروج ${o.tab_switches} مرة بالنظام القديم دون تفاصيل.` : "لا يوجد سجل مفصل لهذه المحاولة." })); return box; }
+    const lines = [];
+    a.ev.forEach((e, idx) => {
+      if (e.k === "out") {
+        const ab = a.abs.find((x) => x.t === e.t);
+        lines.push({ t: e.t, kind: "out", main: `خرجت من الصفحة وهي عند «${short(e.q)}»`, sub: `${W_TXT[e.w] || ""} · غابت ${ab ? fmtD(ab.dur) : ""}` });
+        if (ab) { if (!ab.after.length) lines.push({ t: ab.back, kind: "in", main: "عادت للصفحة", sub: "ولم تجب عن أي سؤال خلال الدقيقة التالية" });
+          else ab.after.forEach((x, k) => lines.push({ t: x.t, kind: "ans", main: `${k === 0 ? "عادت للصفحة و" : ""}${x.c ? "غيّرت إجابة" : "أجابت عن"} «${short(x.q)}» بعد ${fmtD(x.gap)} من عودتها`, sub: x.ok === true ? "✓ الإجابة صحيحة" : x.ok === false ? "✗ الإجابة خاطئة" : "" })); }
+      } else if (e.k === "copy") lines.push({ t: e.t, kind: "copy", main: `نسخت نصاً${e.n ? ` (${e.n} حرف)` : ""} وهي عند «${short(e.q)}»`, sub: "" });
+      else if (e.k === "ctx") lines.push({ t: e.t, kind: "ctx", main: "فتحت قائمة النقر الأيمن", sub: "" });
+      else if (e.k === "print") lines.push({ t: e.t, kind: "ctx", main: "حاولت الطباعة", sub: "" });
+      else if (e.k === "resume") lines.push({ t: e.t, kind: "ctx", main: "أُعيد فتح الصفحة أو حُدّثت", sub: "قد يكون بسبب انقطاع الإنترنت أو إغلاق المتصفح" });
+    });
+    lines.sort((x, y) => x.t - y.t);
+    if (lines.length) box.append(h("div", { style: "margin-top:12px;background:#fff;border-radius:10px;padding:8px 12px" }, h("b", { text: "الخط الزمني (الدقيقة:الثانية من بداية اختبارها)" }),
+      lines.map((l) => h("div", { class: "tl", style: "display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)" },
+        h("div", { class: "codechip", style: "font-size:14px;letter-spacing:0;min-width:44px;color:var(--muted)", text: fmtT(l.t) }),
+        h("div", {}, h("div", { style: "font-weight:" + (l.kind === "out" || l.kind === "copy" ? "700" : "400") + (l.kind === "copy" ? ";color:var(--bad)" : ""), text: l.main }), l.sub ? h("div", { class: "muted", style: "font-size:13.5px", text: l.sub }) : null)))));
+    box.append(h("div", { class: "muted", style: "margin-top:8px;font-size:13.5px", text: "كيف أقرأ هذا؟ المكالمة غالباً خروج واحد أو اثنان بلا إجابات بعد العودة. البحث عن الإجابات يظهر عادةً بخروجات متكررة تتبعها إجابات سريعة وصحيحة، أو بنسخ نص السؤال. هذه مؤشرات وليست حكماً؛ الأفضل سؤالها بهدوء قبل أي قرار." }));
+    return box;
+  }
   async function showDetail(o) {
     let rows; try { rows = await rpc("admin_student_detail", { p_code: o.code }); } catch (e) { toast(e.message, true); return; }
     const wrong = rows.filter((r) => !r.is_correct);
     openModal(h("div", {},
       h("div", { class: "qh" }, h("div", {}, h("h2", { text: o.name }), h("div", { class: "muted", text: `الدرجة ${o.score} من ${o.total} (${pct(o.score, o.total)}%) · أخطأت في ${wrong.length} سؤال` })), h("button", { class: "ghost sm", on: { click: closeModal }, text: "إغلاق" })),
+      behaviorSection(o, rows),
       h("div", { style: "margin-top:10px" }, rows.map((r, i) => h("div", { class: "det" },
         h("div", { class: "ic " + (r.is_correct ? "y" : "n"), text: r.is_correct ? "✓" : "✗" }),
         h("div", {}, h("div", {}, h("b", { text: (i + 1) + ". " }), r.prompt, h("span", { class: "tag", text: r.skill })),
